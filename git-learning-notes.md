@@ -55,6 +55,53 @@ git reset --hard HEAD~3   # 回退三个版本
 > - 或加引号：`'HEAD^'`
 > - 或转义：`HEAD\^`
 
+### 回退后如何恢复（后悔药）
+
+#### 方法一：回退前先"买保险"（推荐）
+
+```bash
+# 1. 先建备份分支，保存当前位置
+git branch backup-master
+
+# 2. 放心回退
+git reset --hard HEAD~1
+
+# 3. 如果后悔了，恢复
+git checkout master
+git merge backup-master            # Fast-forward 合并回来
+# 或者直接：git reset --hard backup-master
+
+# 4. 确认没问题后删掉备份
+git branch -d backup-master
+```
+
+#### 方法二：用 reflog 找回（已经回退了再后悔）
+
+```bash
+# 1. 查看 HEAD 移动记录，找到回退前的 commit hash
+git reflog
+
+# 2. 基于那个 hash 创建恢复分支
+git checkout -b recover-branch <hash>
+
+# 3. 把 master 指回来
+git checkout master
+git merge recover-branch
+
+# 4. 清理
+git branch -d recover-branch
+```
+
+> 💡 **核心思想：** 不确定的操作，先在分支上做，没问题再合入 master。
+> 安全、可逆、不后悔。
+
+#### reset 的本质
+
+- `git reset` 不删除数据，只是把分支指针往回挪
+- 旧 commit 变成"孤儿"，但仍在 Git 数据库中
+- 默认保留 90 天，超时后被垃圾回收（`git gc`）删除
+- `git reflog` 就是你的后悔药，记录所有 HEAD 移动历史
+
 ---
 
 ## 五、忽略文件 .gitignore
@@ -117,19 +164,26 @@ g++ helloword.cpp -o helloword    # 编译
 | 添加到暂存区 | `git add <文件>` |
 | 提交 | `git commit -m "消息"` |
 | 查看历史 | `git log` |
+| 简洁历史图 | `git log --oneline --graph --all` |
+| 查看 HEAD 移动记录 | `git reflog` |
+| 列出所有分支 | `git branch` |
 | 创建+切换分支 | `git checkout -b <分支名>` |
 | 切换分支 | `git checkout <分支名>` |
 | 合并分支 | `git merge <分支名>` |
+| 强制挪分支指针 | `git branch -f <分支名> <目标>` |
+| 删除分支 | `git branch -d <分支名>` |
 | 回退版本 | `git reset --hard HEAD~1` |
 
 ---
 
 ## 九、已踩过的坑
 
-1. `head^` → shell 解析问题 → 改用 `HEAD~1`
-2. 误提交可执行文件 → 创建 `.gitignore` 忽略
-3. `git commit -` 漏了 `m` → 正确写法 `git commit -m "消息"`
-4. 没 commit 就切分支 → 修改可能冲突或被带走
+1. `head^` → shell 解析问题 → 改用 `HEAD~1`，且必须大写
+2. `head~1`（小写）→ Git 大小写敏感！必须写 `HEAD~1`
+3. 误提交可执行文件 → 创建 `.gitignore` 忽略
+4. `git commit -` 漏了 `m` → 正确写法 `git commit -m "消息"`
+5. 没 commit 就切分支 → 修改可能冲突或被带走
+6. `git branch -f` 只挪指针不更新工作区 → 还要 `git checkout` 切过去
 
 ---
 
